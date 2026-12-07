@@ -1,0 +1,287 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{rapport-ash}
+
+\begin{document}
+\titrerapport{Combien coûte une option sur le pétrole payée en euros ?}
+  {Option d'achat sur le Brent en euros : Monte-Carlo, Black-Scholes et correction quanto}{}
+
+% =====================================================================
+\section{Problématique}
+
+Une compagnie aérienne européenne achète son kérosène en dollars, mais vend ses billets en euros. Un raffineur français
+achète son pétrole brut en dollars et vend son essence en euros. Ces entreprises portent donc deux risques à la fois :
+celui du prix du pétrole, qui peut flamber du jour au lendemain lors d'une crise géopolitique, et celui du dollar, dont la
+hausse renchérit chaque baril payé en euros.
+
+Pour se protéger d'une envolée de sa facture pétrolière exprimée en euros, une telle entreprise peut acheter une
+\emph{option d'achat} (un call) sur le prix du Brent converti en euros. L'option lui garantit un prix maximal ; en échange,
+elle paie une prime au départ. Encore faut-il savoir combien vaut cette prime, et de quoi elle dépend.
+
+Le point délicat est que le pétrole et le dollar ne bougent pas indépendamment l'un de l'autre. Historiquement, le Brent
+a souvent monté quand le dollar baissait, et réciproquement : pour un acheteur européen, les deux mouvements se
+compensent alors en partie. D'où la question de ce travail :
+
+\begin{cle}
+\centering\large\textbf{Combien coûte une option d'achat sur le Brent exprimé en euros,\\ et comment la corrélation
+entre le pétrole et le dollar modifie-t-elle son prix ?}
+\end{cle}
+
+Dans le scénario étudié, la protection coûte environ 10\,\% du prix du baril pour six mois, et son prix varie de $-18\,\%$
+à $+15\,\%$ selon la corrélation entre pétrole et dollar.
+
+% =====================================================================
+\section{Définitions des termes}
+
+\begin{defi}{Marché des changes et taux EUR/USD}
+Le marché des changes (\emph{foreign exchange}, ou FX) est celui où s'échangent les monnaies. Un taux EUR/USD de 1,10
+signifie qu'un euro vaut 1,10 dollar. On note dans la suite $Z = 1/\text{EURUSD}$ la valeur d'un dollar en euros, ici
+0,909\,€. Quand le dollar monte, $Z$ augmente.
+\end{defi}
+
+\begin{defi}{Brent}
+Prix de référence du pétrole brut en Europe, extrait en mer du Nord et coté en dollars par baril (un baril vaut environ
+159 litres). Le prix du Brent en euros s'obtient en multipliant son prix en dollars par $Z$.
+\end{defi}
+
+\begin{defi}{Option d'achat (call)}
+Contrat qui donne le droit, et non l'obligation, d'acheter un actif à un prix fixé à l'avance, le \textbf{prix
+d'exercice} ou \emph{strike} $K$, à une date future $T$, la \textbf{maturité}. À l'échéance, son détenteur gagne
+$\max(S_T-K,0)$ : si le prix $S_T$ dépasse $K$, il achète à $K$ et économise la différence ; sinon il n'exerce pas et
+ne perd que la prime. Une option est dite \textbf{à la monnaie} quand $K$ est égal au prix actuel.
+\end{defi}
+
+\begin{defi}{Mouvement brownien géométrique et volatilité}
+Modèle standard du prix d'un actif : ses rendements sont gaussiens, de sorte que le prix suit une loi
+\textbf{lognormale} et reste toujours positif. La \textbf{volatilité} $\sigma$ mesure l'amplitude des variations : un
+actif de volatilité 35\,\% par an varie typiquement de $\pm 35\,\%$ sur un an, de $\pm 25\,\%$ sur six mois
+($35\,\%\times\sqrt{0{,}5}$).
+\end{defi}
+
+\begin{defi}{Corrélation}
+Nombre $\rho$ compris entre $-1$ et $+1$ qui mesure à quel point deux grandeurs aléatoires évoluent ensemble. Avec
+$\rho>0$, pétrole et dollar ont tendance à monter ensemble ; avec $\rho<0$, l'un tend à monter quand l'autre baisse ;
+avec $\rho=0$, ils sont sans lien linéaire.
+\end{defi}
+
+\begin{defi}{Formule de Black-Scholes et méthode de Monte-Carlo}
+La formule de \textbf{Black-Scholes} (1973) donne en formule fermée le prix d'une option européenne lorsque l'actif suit un
+mouvement brownien géométrique. La méthode de \textbf{Monte-Carlo} évalue le même prix par simulation : on tire au
+hasard un grand nombre de scénarios, on calcule le gain de l'option dans chacun, puis on fait la moyenne actualisée.
+\end{defi}
+
+\begin{defi}{Correction quanto}
+Correction à apporter à la tendance (la dérive) d'un actif coté dans une monnaie étrangère lorsque son gain est évalué
+dans la monnaie domestique. Elle vaut $-\rho\,\sigma_S\,\sigma_Z$ et naît de la corrélation entre l'actif et le taux de
+change ; l'oublier fausse le prix.
+\end{defi}
+
+% =====================================================================
+\section{Méthodes}
+
+\subsection{Modèle}
+
+Le prix du Brent en dollars $S$ et la valeur du dollar en euros $Z$ suivent deux mouvements browniens géométriques
+corrélés, de volatilités $\sigma_S$ et $\sigma_Z$ et de corrélation $\rho$. Le prix du Brent en euros est leur produit :
+\[
+Y_t = S_t\,Z_t .
+\]
+L'option étudiée est un call à la monnaie sur $Y$, de maturité six mois, payé et évalué en euros
+(figure~\ref{fig:schema}).
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[>=Stealth, every node/.style={font=\small}]
+\node[boite, text width=3cm] (s) {Brent en dollars\\$S_t$, volatilité $\sigma_S$};
+\node[boite, text width=3cm, below=0.9cm of s] (z) {Valeur du dollar\\en euros $Z_t$, vol. $\sigma_Z$};
+\coordinate (m) at ($(s.east)!0.5!(z.east)$);
+\node[boite, text width=3cm, right=1.6cm of m] (y) {Brent en euros\\$Y_t=S_t\,Z_t$};
+\node[boite, text width=3.1cm, right=1.2cm of y] (c) {Call en euros\\$\max(Y_T-K,0)$};
+\draw[->, thick] (s.east) -- (y); \draw[->, thick] (z.east) -- (y); \draw[->, thick] (y) -- (c);
+\draw[<->, thick, dashed, couleurD] ([xshift=-0.4cm]s.south) -- node[left, couleurD] {corrélation $\rho$} ([xshift=-0.4cm]z.north);
+\end{tikzpicture}
+\caption{Structure du problème : deux sources de risque corrélées se combinent en un seul prix en euros.}
+\label{fig:schema}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.62\linewidth, height=4.8cm, xmin=40, xmax=110, ymin=-8, ymax=38,
+  xlabel={Prix du Brent en euros à l'échéance $Y_T$}, ylabel={Gain (€ par baril)}, legend pos=north west]
+\addplot[serieA, domain=40:110, samples=71] {max(x-72.73,0)}; \addlegendentry{gain $\max(Y_T-K,0)$}
+\addplot[serieB, domain=40:110, samples=71] {max(x-72.73,0)-7.27}; \addlegendentry{gain net de la prime}
+\addplot[repere] coordinates {(72.73,-8) (72.73,38)};
+\node[font=\scriptsize, anchor=west] at (axis cs:73.5,-5) {$K=72{,}73$};
+\end{axis}
+\end{tikzpicture}
+\caption{Gain d'un call à la monnaie à l'échéance. L'acheteur paie 7,27\,€ de prime et est protégé au-delà de 72,73\,€.}
+\label{fig:gain}
+\end{figure}
+
+\subsection{Démarche}
+
+\begin{enumerate}
+  \item Écrire la dynamique de $S$ et de $Z$ sous la probabilité de valorisation en euros, correction quanto comprise.
+  \item Évaluer le call par Monte-Carlo avec 200\,000 couples de chocs gaussiens corrélés.
+  \item Vérifier le résultat par une formule fermée de Black-Scholes appliquée directement à $Y$.
+  \item Recommencer pour sept valeurs de la corrélation, de $-0{,}8$ à $+0{,}8$.
+\end{enumerate}
+
+Les paramètres sont illustratifs et ne sont pas estimés sur des données de marché : Brent à 80 dollars, EUR/USD à 1,10,
+soit 72,73\,€ le baril ; $\sigma_S=35\,\%$, $\sigma_Z=8\,\%$ ; taux sans risque $r_{\text{USD}}=4\,\%$ et
+$r_{\text{EUR}}=2{,}5\,\%$ ; corrélation de référence $\rho=-0{,}30$. La graine aléatoire est fixée à 42.
+
+% =====================================================================
+\section{Calculs}
+
+\subsection{Dynamique sous la probabilité de l'euro}
+
+Pour évaluer un actif en euros, on se place sous la probabilité risque neutre de l'euro, où tout actif coté en euros
+rapporte en moyenne le taux sans risque $r_{\text{EUR}}$. Deux contraintes en découlent.
+
+\textbf{Le dollar.} Détenir un dollar, vu d'Europe, c'est détenir un actif qui rapporte le taux américain. Sa valeur en
+euros doit donc croître en moyenne au rythme $r_{\text{EUR}}-r_{\text{USD}}$, ce qui compense l'écart de taux.
+
+\textbf{Le Brent en euros.} $Y=SZ$ est un actif coté en euros ; il doit dériver à $r_{\text{EUR}}$. Or, d'après la formule
+d'Itô, la dérive d'un produit est la somme des dérives plus le terme de covariance $\rho\,\sigma_S\,\sigma_Z$. Il faut donc
+que la dérive de $S$ vaille $r_{\text{USD}}-\rho\,\sigma_S\,\sigma_Z$. On obtient
+\[
+\frac{dZ}{Z}=(r_{\text{EUR}}-r_{\text{USD}})\,dt+\sigma_Z\,dW^Z,\qquad
+\frac{dS}{S}=\bigl(r_{\text{USD}}-\underbrace{\rho\,\sigma_S\,\sigma_Z}_{\text{correction quanto}}\bigr)\,dt+\sigma_S\,dW^S .
+\]
+Avec $\rho=-0{,}30$, la correction vaut $+0{,}84$ point de pourcentage par an : elle est petite, mais l'omettre biaiserait
+systématiquement le prix simulé.
+
+\subsection{Simulation Monte-Carlo}
+
+On tire deux gaussiennes indépendantes $z_1$ et $\varepsilon$, puis on construit le choc corrélé
+$z_2=\rho z_1+\sqrt{1-\rho^2}\,\varepsilon$. Les prix à l'échéance s'écrivent exactement :
+\[
+S_T=S_0\,e^{(r_{\text{USD}}-\rho\sigma_S\sigma_Z-\sigma_S^2/2)T+\sigma_S\sqrt T z_1},\qquad
+Z_T=Z_0\,e^{(r_{\text{EUR}}-r_{\text{USD}}-\sigma_Z^2/2)T+\sigma_Z\sqrt T z_2},
+\]
+et le prix de l'option est la moyenne des gains actualisés, $e^{-r_{\text{EUR}}T}\max(S_TZ_T-K,0)$, sur 200\,000 tirages.
+L'erreur type, écart-type des gains divisé par $\sqrt{200\,000}$, mesure la précision de l'estimation.
+
+\subsection{Vérification en formule fermée}
+
+Le logarithme de $Y$ est la somme des logarithmes de $S$ et de $Z$, donc une somme de deux gaussiennes corrélées : il est
+gaussien. $Y$ est donc lui-même un mouvement brownien géométrique, de dérive $r_{\text{EUR}}$ et de volatilité
+\[
+\sigma_Y=\sqrt{\sigma_S^2+\sigma_Z^2+2\rho\,\sigma_S\,\sigma_Z}.
+\]
+Le call se calcule alors par la formule de Black-Scholes appliquée à $Y_0=S_0Z_0$ avec la volatilité $\sigma_Y$ :
+\[
+C=Y_0\,\Phi(d_1)-K\,e^{-r_{\text{EUR}}T}\,\Phi(d_2),\qquad
+d_1=\frac{\ln(Y_0/K)+(r_{\text{EUR}}+\sigma_Y^2/2)\,T}{\sigma_Y\sqrt T},\qquad d_2=d_1-\sigma_Y\sqrt T .
+\]
+Les deux méthodes reposent sur des chemins de calcul différents ; si elles concordent, la simulation est validée, correction
+quanto comprise. La formule montre aussi le mécanisme central du problème : la corrélation n'agit sur le prix qu'à travers
+la volatilité $\sigma_Y$. Avec $\rho=-0{,}30$, $\sigma_Y=33{,}48\,\%$, moins que les 35\,\% du Brent en dollars.
+
+% =====================================================================
+\section{Résultats}
+
+\subsection{Validation}
+
+Pour $\rho=-0{,}30$, la méthode de Monte-Carlo donne 7,280\,€ (erreur type 0,027\,€) et la formule de Black-Scholes
+7,270\,€ : l'écart, de 0,13\,\%, est inférieur à une demi-erreur type. La simulation est donc juste.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.75\linewidth, height=4.6cm, xmin=20, xmax=160, ymin=0, ymax=0.028, ytick=\empty,
+  xlabel={Prix du Brent en euros dans six mois (€ par baril)}, ylabel={Densité}, legend pos=north east]
+\addplot[ybar interval, fill=couleurA!35, draw=couleurA] table[x=x, y=d] {donnees/distribution.dat};
+\addlegendentry{200\,000 scénarios simulés}
+\addplot[repere, line width=1pt] coordinates {(72.73,0) (72.73,0.028)};
+\node[font=\scriptsize, anchor=west] at (axis cs:76,0.025) {strike $K=72{,}73$\,€};
+\end{axis}
+\end{tikzpicture}
+\caption{Distribution simulée du prix du Brent en euros à l'échéance ($\rho=-0{,}30$). Elle est asymétrique, comme toute
+loi lognormale : les fortes hausses sont plus amples que les fortes baisses. L'option est exercée dans 47\,\% des scénarios.}
+\label{fig:distribution}
+\end{figure}
+
+\subsection{Effet de la corrélation}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{rrrrr}
+\toprule
+Corrélation $\rho$ & Volatilité en euros & Monte-Carlo (€) & Black-Scholes (€) & par rapport à $\rho=0$ \\
+\midrule
+$-0{,}8$ & 29,00\,\% & 6,346 & 6,364 & $-18{,}0\,\%$ \\
+$-0{,}5$ & 31,76\,\% & 6,951 & 6,923 & $-10{,}8\,\%$ \\
+$-0{,}3$ & 33,48\,\% & 7,298 & 7,270 & $-6{,}3\,\%$ \\
+$0{,}0$ & 35,90\,\% & 7,768 & 7,760 & -- \\
+$+0{,}3$ & 38,17\,\% & 8,244 & 8,218 & $+5{,}9\,\%$ \\
+$+0{,}5$ & 39,61\,\% & 8,528 & 8,508 & $+9{,}6\,\%$ \\
+$+0{,}8$ & 41,68\,\% & 8,932 & 8,925 & $+15{,}0\,\%$ \\
+\bottomrule
+\end{tabular}
+\caption{Prix du call à la monnaie à six mois selon la corrélation entre le Brent et le dollar.}
+\label{tab:correlation}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.85\linewidth, height=5.4cm, xmin=-0.95, xmax=0.95, ymin=6, ymax=9.3,
+  xlabel={Corrélation $\rho$ entre le Brent (en dollars) et la valeur du dollar}, ylabel={Prix du call (€ par baril)},
+  legend pos=north west, xtick={-0.8,-0.6,...,0.8}, xticklabel style={/pgf/number format/fixed, /pgf/number format/precision=1}, /pgf/number format/precision=1]
+\addplot[serieA] table[x=rho, y=bs] {donnees/bs.dat}; \addlegendentry{Black-Scholes (formule fermée)}
+\addplot[nuage=couleurB, mark size=2.2pt, error bars/.cd, y dir=both, y explicit]
+  table[x=rho, y=mc, y error expr=2*\thisrow{et}] {donnees/mc.dat};
+\addlegendentry{Monte-Carlo ($\pm$ 2 erreurs types)}
+\end{axis}
+\end{tikzpicture}
+\caption{Prix de l'option selon la corrélation. Les points simulés tombent sur la courbe théorique ; plus la corrélation est
+négative, moins la protection coûte cher.}
+\label{fig:prix}
+\end{figure}
+
+Trois enseignements se dégagent du tableau~\ref{tab:correlation} et de la figure~\ref{fig:prix}.
+\begin{itemize}
+  \item \textbf{Le coût de la protection.} Se couvrir pendant six mois coûte environ 10\,\% du prix du baril (7,27\,€
+  pour 72,73\,€).
+  \item \textbf{Le dollar comme couverture naturelle.} Quand le pétrole monte pendant que le dollar baisse ($\rho<0$), les
+  deux effets se compensent en partie pour un acheteur européen : le Brent en euros est moins volatil qu'en dollars, et
+  l'option coûte moins cher.
+  \item \textbf{L'importance de la corrélation.} Le prix varie de $-18\,\%$ à $+15\,\%$ sur la plage de corrélations
+  testée. Ignorer la jambe de change, ou supposer l'indépendance, conduit à mal évaluer la couverture.
+\end{itemize}
+
+% =====================================================================
+\section{Conclusion et limites}
+
+\subsection{Réponse à la question}
+
+Une option d'achat à la monnaie, à six mois, sur le Brent exprimé en euros coûte environ 7,27\,€ par baril, soit 10\,\% de
+son prix, dans le scénario étudié. La corrélation entre le pétrole et le dollar agit uniquement par la volatilité du prix
+en euros : quand le pétrole monte pendant que le dollar baisse, le dollar joue le rôle de couverture naturelle et l'option
+coûte jusqu'à 18\,\% de moins qu'en cas d'indépendance ; dans le cas inverse, elle coûte jusqu'à 15\,\% de plus.
+
+\subsection{Ce qu'il faut retenir}
+
+\begin{itemize}
+  \item Un actif étranger évalué en monnaie domestique exige une correction de dérive, la correction quanto.
+  \item Le produit de deux lognormales est lognormal : une formule fermée existe et sert de contrôle à la simulation.
+  \item Pour un acheteur européen, le risque pertinent est celui du prix en euros, pas celui du prix en dollars.
+\end{itemize}
+
+\subsection{Limites}
+
+\begin{itemize}
+  \item \textbf{Paramètres illustratifs.} L'étape suivante consiste à estimer les deux volatilités et la corrélation sur
+  les rendements quotidiens des contrats à terme sur le Brent et de l'EUR/USD, et à étudier la stabilité de la corrélation
+  dans le temps, qui change fortement d'une période à l'autre.
+  \item \textbf{Volatilité et corrélation constantes.} Le modèle ignore le sourire de volatilité et les sauts, alors que le
+  pétrole saute lors des chocs d'offre.
+  \item \textbf{Pétrole au comptant.} Le pétrole est modélisé comme un actif au comptant, sans rendement d'opportunité
+  (\emph{convenience yield}). En pratique, l'option porte sur un contrat à terme et s'évalue par la formule de Black (1976).
+  \item \textbf{Prolongement.} Une option asiatique, sur le prix moyen, est la couverture standard des compagnies
+  aériennes. Elle n'a pas de formule fermée : la méthode de Monte-Carlo devient alors indispensable.
+\end{itemize}
+
+\end{document}
