@@ -5,7 +5,7 @@ Finance de marché · options · change · correction quanto · simulation Monte
 
 ![Prix de l'option selon la corrélation](figures/prix_selon_correlation.png)
 
-📄 [Rapport PDF (6 pages)](rapport/rapport.pdf) · 🇬🇧 English version: [oil-fx-option-pricing](https://github.com/Ashraf-Parasha/oil-fx-option-pricing)
+📄 [Rapport PDF (6 pages)](rapport/rapport.pdf) · 🇬🇧 [Version anglaise de ce projet](https://github.com/Ashraf-Parasha/oil-fx-option-pricing)
 
 ## Problématique
 
@@ -68,4 +68,4 @@ Rapport : `python rapport/donnees.py && cd rapport && pdflatex rapport.tex` (fig
 
 ---
 
-Bilal Ashraf · Master Ingénierie Mathématique, Université Côte d'Azur
+Bilal Ashraf · Master en Ingénierie Mathématique, Université Côte d'Azur
